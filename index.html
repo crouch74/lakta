@@ -254,11 +254,13 @@ function mount(){const d=document.createElement("div");d.id="player"+Date.now();
 let ytReady;
 function ytApi(){return ytReady??=new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;script("https://www.youtube.com/iframe_api").catch(e=>{ytReady=null;no(e)})})}
 
-async function openYouTube(film){
+/* freeze(t, job): job.alive() goes false when the player gives up on this frame, job.ad() reports an advert. */
+const NEAR=6, PATIENCE=12000, RETRY=2000, AD_LIMIT=60000;
+async function openYouTube(film,at){
   await within(ytApi(),10000);
   let failed=null,ready=false;
   const p=new YT.Player(mount().id,{videoId:film.id,width:"100%",height:"100%",
-    playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,start:Math.round((film.len||1200)/2),
+    playerVars:{autoplay:1,mute:1,controls:0,disablekb:1,fs:0,playsinline:1,rel:0,iv_load_policy:3,start:Math.round(at??(film.len||1200)/2),
       ...(location.protocol.startsWith("http")?{origin:location.origin}:{})},
     events:{onReady:e=>{ready=true;e.target.mute();e.target.playVideo()},onError:e=>{failed=Error("youtube "+e.data)}}});
   const state=()=>ready?p.getPlayerState():-9;
@@ -266,34 +268,47 @@ async function openYouTube(film){
   if(!ready)throw Error("timeout");
   if(state()===1)p.pauseVideo();   // else autoplay was blocked: the player's tap on "Show" starts it
   return {length:p.getDuration()||film.len,close:()=>p.destroy(),
-    async freeze(t){
+    ready(t){if(state()===2)p.seekTo(t,true)},
+    async freeze(t,job){
       p.mute();p.seekTo(t,true);p.playVideo();
-      for(let i=0;i<150;i++){
+      let asked=Date.now();const end=asked+PATIENCE;
+      while(job.alive()){
         if(failed)throw failed;
-        if(state()===1&&Math.abs(p.getCurrentTime()-t)<5){await wait(500);p.pauseVideo();await wait(350);return}
-        await wait(150)}
-      throw Error("timeout")}};
+        const now=Date.now(),st=state(),near=Math.abs(p.getCurrentTime()-t)<NEAR;
+        if(st===1&&near){await wait(350);p.pauseVideo();await wait(250);return}
+        if(now>end)throw Error("timeout");
+        // ask again if the jump was lost; a buffer that is already at the right place gets longer
+        if(now-asked>(st===3&&near?RETRY*2:RETRY)){asked=now;if(!near)p.seekTo(t,true);p.playVideo()}
+        await wait(100)}
+      p.pauseVideo()}};
 }
 
-async function openDailymotion(film){
+async function openDailymotion(film,at){
   await within(script(DM_PLAYER_ID?`https://geo.dailymotion.com/libs/player/${DM_PLAYER_ID}.js`:"https://geo.dailymotion.com/libs/player.js"),10000);
-  const p=await within(dailymotion.createPlayer(mount().id,{video:film.id,params:{mute:true,startTime:Math.round((film.len||1200)/2)}}),12000);
+  const p=await within(dailymotion.createPlayer(mount().id,{video:film.id,params:{mute:true,startTime:Math.round(at??(film.len||1200)/2)}}),12000);
   const hush=()=>{p.setMute?.(true);p.setVolume?.(0)};hush();
-  const st=async()=>await p.getState();
-  let s;for(let i=0;i<40;i++){s=await st();if(s.playerError)throw Error("dailymotion "+(s.playerError.code||s.playerError.title||"player error"));if(s.videoDuration)break;await wait(200)}
-  p.pause();let ads=0,sought=true;
+  const st=async()=>await Promise.race([p.getState(),wait(1000)])||{};   // getState can go unanswered
+  const check=s=>{if(s.playerError)throw Error("dailymotion "+(s.playerError.code||s.playerError.title||"player error"))};
+  let s={};for(let i=0;i<40;i++){s=await st();check(s);if(s.videoDuration)break;await wait(200)}
+  if(!s.adIsPlaying)p.pause();   // let an opening advert run out while the moment is being chosen
   return {length:s.videoDuration||film.len,close:()=>p.destroy?.(),
-    async freeze(t){
-      ads=0;hush();p.seek(t);p.play();
-      // playerIsPlaying is also true during an advert, so wait for the film itself. Allow extra time for ads.
-      for(let i=0;i<150;i++){s=await st();if(s.adIsPlaying){i=Math.min(i,60);if(++ads>600)break;await wait(150);sought=false;continue}
-        if(!sought){sought=true;if(Math.abs(s.videoTime-t)>=5)p.seek(t)}
-        if(s.playerError)throw Error("dailymotion");
-        if(s.playerIsPlaying&&Math.abs(s.videoTime-t)<5){await wait(700);p.pause();await wait(350);return}
-        await wait(150)}
-      throw Error("timeout")}};
+    async ready(t){const s=await st();if(!s.adIsPlaying&&s.playerIsPlaying===false)p.seek(t)},
+    async freeze(t,job){
+      hush();p.seek(t);p.play();
+      let asked=Date.now(),end=asked+PATIENCE,ad=0;
+      while(job.alive()){
+        const s=await st(),now=Date.now();check(s);
+        // playerIsPlaying is also true during an advert, so wait for the film itself
+        if(s.adIsPlaying){ad||=now;job.ad(true);if(now-ad>AD_LIMIT)throw Error("advert");end=now+PATIENCE;asked=now-RETRY;await wait(200);continue}
+        if(ad){ad=0;job.ad(false)}
+        const near=Math.abs(s.videoTime-t)<NEAR;
+        if(s.playerIsPlaying&&near){await wait(400);p.pause();await wait(250);return}
+        if(now>end)throw Error("timeout");
+        if(now-asked>=RETRY){asked=now;if(!near)p.seek(t);p.play()}
+        await wait(120)}
+      p.pause()}};
 }
-const open=f=>f.src==="yt"?openYouTube(f):openDailymotion(f);
+const open=(f,at)=>f.src==="yt"?openYouTube(f,at):openDailymotion(f,at);
 
 /* ===================== 4. GAME ===================== */
 {
@@ -363,7 +378,7 @@ $("template").onclick=()=>{
   const l=el("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download="lakta-example.csv";l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)};
 $("filters").addEventListener("submit",e=>e.preventDefault());
 
-let deck,rounds,round,score,log,film,player,length,shots,tries,hinted,run=0,t=0;
+let deck,rounds,round,score,log,film,player,length,shots,tries,hinted,run=0,t=0,warm,roll=0;
 
 function view(name){for(const v of["pick","ask","told"])$(v).hidden=v!==name}
 function cover(big,small="",busy=false){$("cover").hidden=false;$("cover").className=busy?"busy":"";$("coverBig").textContent=big;$("coverSmall").textContent=small}
@@ -383,7 +398,7 @@ async function load(){
     catch(e){if(me!==run)return;console.warn("Skipped",film.src,film.id,e.message);why.push(`${SRC[film.src]} ${film.id}: ${e.message}`)}
   }
   if(!player)return stuck(why);
-  length=player.length||film.len||3600;shots=[];tries=0;hinted=false;
+  length=player.length||film.len||3600;shots=[];tries=0;hinted=false;t=0;
   pick();
 }
 function stuck(why=[]){
@@ -398,14 +413,15 @@ function button(text,cls,fn){const b=el("button",text,cls);b.onclick=fn;return b
 
 /* choose a moment */
 const lo=()=>Math.ceil(length*CREDITS),hi=()=>Math.floor(length*(1-CREDITS));
-function setT(v,from){t=Math.max(lo(),Math.min(hi(),Math.round(v)||0));$("seek").value=t;if(from!=="mm")$("mm").value=t/60|0;if(from!=="ss")$("ss").value=String(t%60).padStart(2,"0")}
+function setT(v,from){t=Math.max(lo(),Math.min(hi(),Math.round(v)||0));$("seek").value=t;if(from!=="mm")$("mm").value=t/60|0;if(from!=="ss")$("ss").value=String(t%60).padStart(2,"0");
+  clearTimeout(warm);const at=t,p=player;warm=setTimeout(()=>{if(p===player&&!$("pick").hidden)try{Promise.resolve(p?.ready(at)).catch(()=>{})}catch{}},350)}
 function pick(){
   view("pick");$("length").textContent=`This film runs ${clock(length)}`;
   $("seek").min=lo();$("seek").max=hi();$("mm").max=length/60|0;
   $("marks").replaceChildren(...shots.map(s=>{const i=el("i");i.style.left=s/length*100+"%";return i}));
   $("swap").hidden=!!shots.length||!deck.length;
   cover("Pick a moment",spoken(length)+" to choose from");
-  setT(shots.length?t:length/2);
+  setT(t||length/2);
 }
 $("seek").oninput=e=>setT(+e.target.value);
 $("seek").addEventListener("input",()=>$("seek").setAttribute("aria-valuetext",clock(t)));
@@ -414,10 +430,28 @@ document.querySelector(".nudge").onclick=e=>{const n=e.target.dataset.n;if(n)set
 $("random").onclick=()=>setT(lo()+Math.random()*(hi()-lo()));
 $("swap").onclick=load;
 $("show").onclick=async()=>{
-  setT(+$("mm").value*60+Math.min(59,+$("ss").value||0));
-  const me=run;say();view();cover("Rolling to "+clock(t),"",true);$("stage").scrollIntoView({block:"nearest"});
-  try{await player.freeze(t);if(me!==run)return;shots.push(t);$("cover").hidden=true;ask()}
-  catch(e){if(me!==run)return;say("That frame didn't load. Try again, or move a few seconds.");pick();$("swap").hidden=!deck.length}
+  setT(+$("mm").value*60+Math.min(59,+$("ss").value||0));clearTimeout(warm);
+  const me=run,mine=++roll,at=t,alive=()=>me===run&&mine===roll;
+  const note=m=>{if(alive())cover("Rolling to "+clock(at),m,true)};
+  say();view();note("");$("stage").scrollIntoView({block:"nearest"});
+  const way=setTimeout(()=>{if(!alive())return;view("told");$("told").replaceChildren(
+    button("Pick another moment","",()=>{roll++;pick()}),...(deck.length?[button("Different film","plain",()=>{roll++;load()})]:[]))},5000);
+  const slow=setTimeout(()=>note("Still loading"),4000);
+  const job={alive,ad:on=>{clearTimeout(slow);note(on?"An advert is playing, your frame is next":"")}};
+  try{
+    try{await player.freeze(at,job)}
+    catch(e){   // the player is stuck: open a fresh one right at this second
+      if(!alive()||e.message!=="timeout")throw e;
+      note("Slow film, trying once more");drop();const p=await open(film,at);
+      if(!alive()){try{p.close()}catch{}return}
+      player=p;await p.freeze(at,job)}
+    if(!alive())return;
+    shots.push(at);$("cover").hidden=true;ask();
+  }catch(e){
+    if(!alive())return;console.warn("No frame",film.src,film.id,at,e.message);
+    if(!player)return load();
+    say(`That frame didn't load from ${SRC[film.src]}. Try another moment${deck.length?" or a different film":""}.`);pick();$("swap").hidden=!deck.length;
+  }finally{clearTimeout(way);clearTimeout(slow)}
 };
 
 /* guess */
