@@ -278,14 +278,16 @@ async function openYouTube(film){
 async function openDailymotion(film){
   await within(script(DM_PLAYER_ID?`https://geo.dailymotion.com/libs/player/${DM_PLAYER_ID}.js`:"https://geo.dailymotion.com/libs/player.js"),10000);
   const p=await within(dailymotion.createPlayer(mount().id,{video:film.id,params:{mute:true,startTime:Math.round((film.len||1200)/2)}}),12000);
-  p.setMute?.(true);
+  const hush=()=>{p.setMute?.(true);p.setVolume?.(0)};hush();
   const st=async()=>await p.getState();
-  let s;for(let i=0;i<40;i++){s=await st();if(s.playerError)throw Error("dailymotion");if(s.videoDuration)break;await wait(200)}
-  p.pause();
+  let s;for(let i=0;i<40;i++){s=await st();if(s.playerError)throw Error("dailymotion "+(s.playerError.code||s.playerError.title||"player error"));if(s.videoDuration)break;await wait(200)}
+  p.pause();let ads=0,sought=true;
   return {length:s.videoDuration||film.len,close:()=>p.destroy?.(),
     async freeze(t){
-      p.setMute?.(true);p.seek(t);p.play();
-      for(let i=0;i<150;i++){s=await st();
+      ads=0;hush();p.seek(t);p.play();
+      // playerIsPlaying is also true during an advert, so wait for the film itself. Allow extra time for ads.
+      for(let i=0;i<150;i++){s=await st();if(s.adIsPlaying){i=Math.min(i,60);if(++ads>600)break;await wait(150);sought=false;continue}
+        if(!sought){sought=true;if(Math.abs(s.videoTime-t)>=5)p.seek(t)}
         if(s.playerError)throw Error("dailymotion");
         if(s.playerIsPlaying&&Math.abs(s.videoTime-t)<5){await wait(700);p.pause();await wait(350);return}
         await wait(150)}
@@ -373,21 +375,22 @@ function start(){deck=shuffle(pool());rounds=Math.min(ROUNDS,deck.length);round=
 
 /* draw a film; if it won't play here, quietly try the next one */
 async function load(){
-  const me=++run;say();view();bar();
+  const me=++run,why=[];say();view();bar();
   for(let fails=0;fails<5&&deck.length;fails++){
     drop();cover("Loading a film",fails?"That one wouldn't play, trying another":"",true);
     film=deck.pop();
     try{const p=await open(film);if(me!==run){try{p.close()}catch{}return}player=p;break}
-    catch(e){if(me!==run)return;console.warn("Skipped",film.src,film.id,e.message)}
+    catch(e){if(me!==run)return;console.warn("Skipped",film.src,film.id,e.message);why.push(`${SRC[film.src]} ${film.id}: ${e.message}`)}
   }
-  if(!player)return stuck();
+  if(!player)return stuck(why);
   length=player.length||film.len||3600;shots=[];tries=0;hinted=false;
   pick();
 }
-function stuck(){
+function stuck(why=[]){
   drop();cover("No film would load");view("told");
   const local=!location.protocol.startsWith("http");
   $("told").replaceChildren(el("p",local?"This page was opened as a file. YouTube only plays on a page with a web address, so put the game on a website first.":"The video sites didn't answer. Check your connection, turn off any ad blocker for this page, or pick another source."));
+  if(why.length){const d=el("details");d.append(el("summary","What went wrong"),...why.map(w=>el("p",w)));$("told").append(d)}
   if(log.length)$("told").append(button("See my score","go",finish));
   $("told").append(button("Back to start","",home));
 }
