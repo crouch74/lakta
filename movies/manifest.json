@@ -1,0 +1,33 @@
+{
+  "total": 133,
+  "files": [
+    {
+      "path": "egyptian/classics.json",
+      "cinema": "Egyptian",
+      "category": "Classics",
+      "films": 76,
+      "version": "20c73dba79"
+    },
+    {
+      "path": "egyptian/70s-90s.json",
+      "cinema": "Egyptian",
+      "category": "70s to 90s",
+      "films": 30,
+      "version": "0a215f3fc0"
+    },
+    {
+      "path": "egyptian/2000s.json",
+      "cinema": "Egyptian",
+      "category": "2000s",
+      "films": 8,
+      "version": "29570610ad"
+    },
+    {
+      "path": "egyptian/2010s-now.json",
+      "cinema": "Egyptian",
+      "category": "2010s to now",
+      "films": 19,
+      "version": "8b932bd236"
+    }
+  ]
+}

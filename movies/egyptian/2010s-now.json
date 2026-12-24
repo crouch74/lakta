@@ -1,0 +1,25 @@
+{
+  "cinema": "Egyptian",
+  "category": "2010s to now",
+  "films": [
+    {"source":"youtube","id":"4B8V52OxJvE","title":"عسل إسود","english":"Assal Eswed (Molasses)","year":2010,"genres":["Comedy"],"length":7860,"stars":["Ahmed Helmy"]},
+    {"source":"youtube","id":"xLCRASmLQSw","title":"الآنسة مامي","english":"Miss Mami","year":2012,"genres":["Comedy"],"length":5400,"stars":["Yasmin Abdelaziz","Hassan El Raddad"]},
+    {"source":"youtube","id":"ODqIMm7Z1NM","title":"تيتة رهيبة","english":"Teta Raheeba","year":2012,"genres":["Comedy"],"length":6000,"stars":["Mohamed Henedy"]},
+    {"source":"youtube","id":"3OJs1hsDLzk","title":"توم وجيمي","english":"Tom and Jimmy","year":2013,"genres":["Comedy"],"length":6480,"stars":["Hany Ramzy","Hassan Hosny"]},
+    {"source":"youtube","id":"14K1-yJlTTc","title":"تتح","english":"Tatah","year":2013,"genres":["Comedy"],"length":6696,"stars":["Mohamed Saad"]},
+    {"source":"youtube","id":"2GriyUSUt18","title":"مراتي وزوجتي","english":"My Wife and My Missus","year":2014,"genres":["Comedy"],"length":5400,"stars":["Ramez Galal","Sherine Adel","Hassan Hosny"]},
+    {"source":"youtube","id":"k8Yf0NoY164","title":"الخلية","english":"The Cell","year":2017,"genres":["Action"],"length":7576,"stars":["Ahmed Ezz","Mohamed Mamdouh","Amina Khalil"]},
+    {"source":"youtube","id":"omnLea1B3jc","title":"بنك الحظ","english":"Bank El Haz","year":2017,"genres":["Comedy"],"length":6612,"stars":["Mohamed Mamdouh","Akram Hosny","Mohamed Tharwat"]},
+    {"source":"youtube","id":"1LZvuOn9zEQ","title":"خير وبركة","english":"Kheir W Baraka","year":2017,"genres":["Comedy"],"length":6060,"stars":["Ali Rabee","Mohamed Abdelrahman"]},
+    {"source":"youtube","id":"8QS9ffvhU9Q","title":"جواب اعتقال","english":"Arrest Letter","year":2017,"genres":["Action"],"length":5960,"stars":["Mohamed Ramadan"]},
+    {"source":"youtube","id":"YEVkzIoBwMQ","title":"بني آدم","english":"Bani Adam","year":2018,"genres":["Action","Crime"],"length":4768,"stars":["Youssef El Sherif","Ahmed Rizk","Dina El Sherbiny"]},
+    {"source":"youtube","id":"k0aZ_yxQQoE","title":"عقدة الخواجة","english":"Oqdet El Khawaga","year":2018,"genres":["Comedy"],"length":4740,"stars":["Hassan El Raddad","Hassan Hosny","Hana El Zahed"]},
+    {"source":"youtube","id":"JCTETMqpgf0","title":"رغدة متوحشة","english":"Raghda Metwahesha","year":2018,"genres":["Comedy"],"length":5340,"stars":["Ramez Galal","Mohamed Tharwat"]},
+    {"source":"youtube","id":"29gB_qHBUrA","title":"الكنز 2","english":"The Treasure 2","year":2019,"genres":["Drama"],"length":5695,"stars":["Mohamed Ramadan","Mohamed Saad","Hend Sabry"]},
+    {"source":"youtube","id":"gGaozLyl-y4","title":"سبع البرمبة","english":"Sab'a El Boromba","year":2019,"genres":["Comedy"],"length":5880,"stars":["Ramez Galal","Mohamed Tharwat","Bayoumi Fouad"]},
+    {"source":"youtube","id":"_9zV_Bcvdy0","title":"خيال مآتة","english":"Khayal Maata (Scarecrow)","year":2019,"genres":["Comedy"],"length":5400,"stars":["Ahmed Helmy"]},
+    {"source":"youtube","id":"H08Nyebav9I","title":"محمد حسين","english":"Mohamed Hussein","year":2019,"genres":["Comedy"],"length":6420,"stars":["Mohamed Saad","Samir Sabry"]},
+    {"source":"youtube","id":"yIOUFskj_Co","title":"انت حبيبي وبس","english":"Enta Habibi W Bas","year":2019,"genres":["Comedy","Musical"],"length":4897,"stars":["Mahmoud El Leithy","Bosy","Safinaz"]},
+    {"source":"youtube","id":"j_8IWLzi4mY","title":"صاحب المقام","english":"Saheb El Maqam","year":2020,"genres":["Drama"],"length":6300,"stars":["Asser Yassin","Yousra","Amina Khalil"]}
+  ]
+}

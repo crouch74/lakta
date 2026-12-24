@@ -80,7 +80,7 @@ legend{font-weight:700;padding:0;margin-bottom:6px}
       <fieldset><legend>Film lists</legend><div class="chips" data-key="list"></div></fieldset>
       <details id="own"><summary>Add your own list</summary>
         <div class="stack" style="padding-top:12px">
-          <p>One film per line: <b>link, title, English title, year, genres, stars, cinema</b>. Only the YouTube or Dailymotion link and the title are needed.</p>
+          <p>One film per line: <b>link, title, English title, year, genres, stars, cinema, category</b>. Only the YouTube or Dailymotion link and the title are needed. Leave category out and the year decides it.</p>
           <div class="row"><button type="button" class="sea" id="chooseFile">Choose a file</button><button type="button" class="plain" id="template">Download an example</button></div>
           <input id="file" type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json" hidden>
           <label class="field">Or paste it here<textarea id="paste" rows="4" dir="auto" spellcheck="false" placeholder="https://youtu.be/..., Film title, , 1965, Comedy"></textarea></label>
@@ -92,13 +92,13 @@ legend{font-weight:700;padding:0;margin-bottom:6px}
         </div>
       </details>
       <fieldset><legend>Cinema</legend><div class="chips" data-key="country"></div></fieldset>
+      <fieldset><legend>Category</legend><div class="chips" data-key="category"></div></fieldset>
       <fieldset><legend>Genre</legend><div class="chips" data-key="genre"></div></fieldset>
-      <fieldset><legend>Era</legend><div class="chips" data-key="era"></div></fieldset>
       <fieldset><legend>Source</legend><div class="chips" data-key="src"></div></fieldset>
     </form>
     <div class="stack" style="gap:8px">
-      <button class="go" id="start">Start</button>
-      <p id="count" role="status"></p>
+      <button class="go" id="start" disabled>Start</button>
+      <p id="count" role="status">Loading films</p>
       <p id="best"></p>
     </div>
   </main>
@@ -171,155 +171,29 @@ legend{font-weight:700;padding:0;margin-bottom:6px}
 </section>
 
 <script>
-/* ===================== 1. FILM CATALOGUE =====================
-   Add a film by adding a line:
-   [source, video id, Arabic title, English title, year, "genres", length in seconds, "stars", country]
-   source: "yt" (YouTube) or "dm" (Dailymotion). Country defaults to Egyptian.
-   A new country or genre shows up as a filter by itself.                    */
-const FILMS = [
-["yt","k8Yf0NoY164","الخلية","The Cell",2017,"Action",7576,"Ahmed Ezz, Mohamed Mamdouh, Amina Khalil"],
-["yt","omnLea1B3jc","بنك الحظ","Bank El Haz",2017,"Comedy",6612,"Mohamed Mamdouh, Akram Hosny, Mohamed Tharwat"],
-["yt","j_8IWLzi4mY","صاحب المقام","Saheb El Maqam",2020,"Drama",6300,"Asser Yassin, Yousra, Amina Khalil"],
-["yt","4B8V52OxJvE","عسل إسود","Assal Eswed (Molasses)",2010,"Comedy",7860,"Ahmed Helmy"],
-["yt","oSTslxAfJG4","كركر","Karkar",2007,"Comedy",6240,"Mohamed Saad, Hassan Hosny, Yasmin Abdelaziz"],
-["yt","DF4UUE9it3I","اللي بالي بالك","Elly Baly Balak",2003,"Comedy",6720,"Mohamed Saad"],
-["yt","3OJs1hsDLzk","توم وجيمي","Tom and Jimmy",2013,"Comedy",6480,"Hany Ramzy, Hassan Hosny"],
-["yt","1obs9eMxNAI","أوعى وشك","Ew'a Weshak (Watch Out)",2003,"Comedy",6300,"Ahmed Rizk, Ahmed Eid"],
-["yt","xLCRASmLQSw","الآنسة مامي","Miss Mami",2012,"Comedy",5400,"Yasmin Abdelaziz, Hassan El Raddad"],
-["yt","1LZvuOn9zEQ","خير وبركة","Kheir W Baraka",2017,"Comedy",6060,"Ali Rabee, Mohamed Abdelrahman"],
-["yt","IKl1d9FjY7o","سيدة القصر","Lady of the Castle",1958,"Romance,Drama",5206,"Faten Hamama, Omar Sharif"],
-["yt","GghwHulhULc","لن أبكي أبدا","I Will Never Cry",1957,"Romance,Drama",7115,"Faten Hamama, Emad Hamdy, Rushdy Abaza"],
-["dm","x6zs706","الخطايا","The Sins",1962,"Drama,Musical",8762,"Abdel Halim Hafez, Nadia Lutfi"],
-["dm","x6zs9ci","الدنيا على جناح يمامة","The World on a Dove's Wing",1989,"Comedy,Crime",7678,"Mahmoud Abdel Aziz, Mervat Amin"],
-["dm","x6zs7rc","لا وقت للحب","No Time for Love",1963,"Romance,Drama",6766,"Faten Hamama, Rushdy Abaza"],
-["dm","x6zs8ld","شمس الزناتي","Shams El Zanaty",1991,"Action",8033,"Adel Emam"],
-["dm","x6zs8uc","الأفوكاتو","The Advocate",1983,"Comedy",6511,"Adel Emam, Yousra"],
-["dm","x6zs89k","جعلوني مجرما","They Made Me a Criminal",1954,"Crime,Drama",5581,"Farid Shawqi, Hoda Sultan"],
-["dm","x6zs84o","مال ونساء","Money and Women",1960,"Drama",8135,"Soad Hosny, Salah Zulfikar"],
-["dm","x6zs6bs","عنتر ولبلب","Antar and Lablab",1952,"Comedy",6971,"Mahmoud Shokoko, Serag Mounir"],
-["dm","x6zs8vx","فاطمة وماريكا وراشيل","Fatma, Marika and Rachel",1949,"Comedy,Musical",6743,"Mohamed Fawzi, Madiha Yousri"],
-["dm","x6zs7bo","سفاح النساء","The Lady Killer",1970,"Comedy,Crime",6629,"Fouad El Mohandes, Shwikar"],
-["dm","x6zs6so","أبو حلموس","Abu Halmous",1947,"Comedy",4459,"Naguib El Rihani"],
-["dm","x6zs9nk","أنا وحبيبي","Me and My Love",1953,"Comedy,Musical",6498,"Mounir Mourad, Shadia"],
-["dm","x6zs7c4","إسماعيل ياسين بوليس حربي","Ismail Yassine in the Military Police",1958,"Comedy",4980,"Ismail Yassine"],
-["dm","x6zs6xg","إسماعيل ياسين في متحف الشمع","Ismail Yassine in the Wax Museum",1956,"Comedy",6870,"Ismail Yassine"],
-["dm","x6zs8hh","إسماعيل ياسين في السجن","Ismail Yassine in Prison",1960,"Comedy",5558,"Ismail Yassine"],
-["dm","x6zs88b","كل دقة في قلبي","Every Beat of My Heart",1959,"Romance,Musical",4658,"Mohamed Fawzi, Samira Ahmed"],
-["dm","x6zs86b","آخر شقاوة","The Last Mischief",1964,"Comedy",6399,"Ahmed Ramzy, Hassan Youssef, Mohamed Awad"],
-["dm","x6zs846","شقاوة بنات","Girls' Mischief",1963,"Comedy",5126,"Soad Hosny"],
-["dm","x6zs8fx","المراهقات","The Teenagers",1960,"Romance,Drama",6991,"Magda, Rushdy Abaza"],
-["dm","x6zs7oi","قطة على نار","A Cat on Fire",1977,"Drama",6742,"Nour El Sherif, Poussi"],
-["dm","x6zs8bg","الإمبراطور","The Emperor",1990,"Crime,Action",6987,"Ahmed Zaki, Raghda"],
-["dm","x6zs78o","سلامة","Sallama",1945,"Musical,Romance",6079,"Umm Kulthum, Yehia Chahine"],
-["dm","x6zs8hr","يا عزيزي كلنا لصوص","My Dear, We Are All Thieves",1989,"Comedy,Crime",7027,"Mahmoud Abdel Aziz, Laila Elwi"],
-["dm","x6zs86p","دايما معاك","Always With You",1954,"Romance,Musical",6738,"Faten Hamama, Mohamed Fawzi"],
-["dm","x6zs9g8","كل هذا الحب","All This Love",1988,"Romance,Drama",6421,"Nour El Sherif, Laila Elwi"],
-["dm","x6zs9jb","العار","The Shame",1982,"Crime,Drama",7390,"Nour El Sherif, Mahmoud Abdel Aziz, Hussein Fahmy"],
-["dm","x6zs7ak","الراجل ده هيجنني","This Man Will Drive Me Crazy",1967,"Comedy",6395,"Fouad El Mohandes, Shwikar"],
-["yt","29gB_qHBUrA","الكنز 2","The Treasure 2",2019,"Drama",5695,"Mohamed Ramadan, Mohamed Saad, Hend Sabry"],
-["yt","YEVkzIoBwMQ","بني آدم","Bani Adam",2018,"Action,Crime",4768,"Youssef El Sherif, Ahmed Rizk, Dina El Sherbiny"],
-["yt","k0aZ_yxQQoE","عقدة الخواجة","Oqdet El Khawaga",2018,"Comedy",4740,"Hassan El Raddad, Hassan Hosny, Hana El Zahed"],
-["yt","psQrX6g1EQo","سيد العاطفي","Sayed the Romantic",2005,"Comedy,Romance",5220,"Tamer Hosny, Nour, Zeina"],
-["yt","2GriyUSUt18","مراتي وزوجتي","My Wife and My Missus",2014,"Comedy",5400,"Ramez Galal, Sherine Adel, Hassan Hosny"],
-["yt","JCTETMqpgf0","رغدة متوحشة","Raghda Metwahesha",2018,"Comedy",5340,"Ramez Galal, Mohamed Tharwat"],
-["yt","-m7xmukSxwc","ظرف طارق","Zarf Tarek",2006,"Comedy,Romance",4620,"Ahmed Helmy, Nour, Khaled El Sawy"],
-["yt","LoFM2RPJz2Q","كده رضا","Keda Reda",2007,"Comedy",6780,"Ahmed Helmy"],
-["yt","gGaozLyl-y4","سبع البرمبة","Sab'a El Boromba",2019,"Comedy",5880,"Ramez Galal, Mohamed Tharwat, Bayoumi Fouad"],
-["yt","ggpsLdWwE40","عندليب الدقي","Andaleeb El Dokki",2007,"Comedy",7140,"Mohamed Henedy, Lotfy Labib"],
-["yt","_9zV_Bcvdy0","خيال مآتة","Khayal Maata (Scarecrow)",2019,"Comedy",5400,"Ahmed Helmy"],
-["yt","H08Nyebav9I","محمد حسين","Mohamed Hussein",2019,"Comedy",6420,"Mohamed Saad, Samir Sabry"],
-["yt","yIOUFskj_Co","انت حبيبي وبس","Enta Habibi W Bas",2019,"Comedy,Musical",4897,"Mahmoud El Leithy, Bosy, Safinaz"],
-["yt","14K1-yJlTTc","تتح","Tatah",2013,"Comedy",6696,"Mohamed Saad"],
-["yt","gr8ExWtFglY","عمر وسلمى 2","Omar and Salma 2",2009,"Comedy,Romance",6039,"Tamer Hosny, Mai Ezz El Din"],
-["yt","8QS9ffvhU9Q","جواب اعتقال","Arrest Letter",2017,"Action",5960,"Mohamed Ramadan"],
-["yt","ODqIMm7Z1NM","تيتة رهيبة","Teta Raheeba",2012,"Comedy",6000,"Mohamed Henedy"],
-["yt","LfXAk07dGXQ","أمريكا شيكا بيكا","America Abracadabra",1993,"Drama,Comedy",7320,"Mohamed Fouad, Shwikar, Nahla Salama"],
-["yt","McAbcMJV3UM","أنا بريئة","I Am Innocent",1959,"Drama,Crime",4885,"Ahmed Mazhar, Iman, Rushdy Abaza"],
-["yt","JzbrDWjA7ec","الفرسان الثلاثة","The Three Knights",1962,"Comedy",5693,"Ismail Yassine"],
-["yt","0nCyDeiz1kw","الرصيف","The Pavement",1993,"Drama,Crime",6556,""],
-["yt","vLwhQPbpACw","الدموع في عيون ضاحكة","Tears in Laughing Eyes",1977,"Drama,Romance",5042,"Rushdy Abaza, Nelly"],
-["dm","x6zs9rv","صابرين","Sabreen",1975,"Romance,Drama",6090,"Naglaa Fathi, Nour El Sherif"],
-["dm","x6zs748","عصافير الجنة","Birds of Paradise",1955,"Comedy,Musical",6448,"Fayrouz"],
-["dm","x6zs8ba","منديل الحلو","The Beauty's Handkerchief",1949,"Comedy,Musical",6882,"Taheyya Carioca, Abdel Aziz Mahmoud"],
-["dm","x6zs7og","عدوية","Adaweya",1968,"Musical",6056,"Mohamed Roshdy"],
-["dm","x6zs7bh","بيومي أفندي","Bayoumi Effendi",1949,"Drama",5742,"Youssef Wahbi"],
-["dm","x6zs87i","رجل لا ينام","A Man Who Doesn't Sleep",1948,"Drama",7781,"Youssef Wahbi, Madiha Yousri"],
-["dm","x6zs66h","أين عمري","Where Is My Life",1956,"Drama,Romance",7508,"Magda, Yehia Chahine, Ahmed Ramzy"],
-["dm","x6zs802","هذا جناه أبي","My Father's Crime",1945,"Drama",5922,"Sabah, Zaki Rostom"],
-["dm","x6zs7id","آثار في الرمال","Traces in the Sand",1954,"Drama",6823,"Faten Hamama, Emad Hamdy"],
-["dm","x6zs9w5","أجمل أيام حياتي","The Best Days of My Life",1974,"Romance",6619,"Naglaa Fathi, Hussein Fahmy"],
-["dm","x6zs7wh","سيدة القطار","Lady of the Train",1952,"Drama,Musical",5880,"Laila Mourad, Yehia Chahine"],
-["dm","x6zs605","مغامرات إسماعيل ياسين","The Adventures of Ismail Yassine",1954,"Comedy",6719,"Ismail Yassine"],
-["dm","x6zs9vi","ياقوت","Yacout",1934,"Comedy",4754,"Naguib El Rihani"],
-["dm","x6zs779","بابا عريس","Father Is a Groom",1950,"Comedy,Musical",6728,"Naima Akef"],
-["dm","x6zs7d0","رقصة الوداع","The Farewell Dance",1954,"Musical,Romance",7001,"Samia Gamal, Emad Hamdy"],
-["dm","x6zs7va","سمك لبن تمر هندي","Fish, Milk and Tamarind",1988,"Comedy",6018,"Mahmoud Abdel Aziz, Maaly Zayed"],
-["dm","x6zs8y0","المدمن","The Addict",1983,"Drama",5709,"Ahmed Zaki, Naglaa Fathi"],
-["dm","x6zs9oq","اغتيال مدرسة","Assassination of a Teacher",1988,"Drama,Crime",5850,"Nabila Ebeid"],
-["dm","x6zs639","إني راحلة","I Am Leaving",1955,"Romance,Drama",5685,"Madiha Yousri, Emad Hamdy"],
-["dm","x6zsa0l","البحث عن المتاعب","Looking for Trouble",1975,"Comedy",6610,"Adel Emam"],
-["dm","x6zs614","الأفوكاتو مديحة","Madiha the Lawyer",1950,"Comedy,Drama",6052,"Madiha Yousri, Youssef Wahbi"],
-["dm","x6zs7m7","بلدي وخفة","Baladi We Kheffa",1950,"Comedy,Musical",7836,"Naima Akef"],
-["dm","x6zs6sp","مدرستي الحسناء","My Beautiful Teacher",1971,"Comedy,Romance",5240,"Hind Rostom, Hussein Fahmy"],
-["dm","x6zs9ew","أحلام الشباب","Dreams of Youth",1942,"Musical,Romance",6590,"Farid al-Atrash, Madiha Yousri"],
-["dm","x6zs9fg","غلطة حبيبي","My Darling's Mistake",1958,"Romance,Drama",6918,"Shadia"],
-["dm","x6zs9d1","ضربة شمس","Sunstroke",1980,"Crime,Action",6791,"Nour El Sherif, Noura"],
-["dm","x6zs7au","البنات شربات","Girls Are Sweet",1951,"Comedy,Musical",6354,"Ismail Yassine"],
-["dm","x6zs918","أبو البنات","Father of the Girls",1980,"Drama",7170,"Farid Shawqi"],
-["dm","x6zs75r","حارة السقايين","Water Carriers' Alley",1966,"Comedy,Musical",7167,"Sherifa Fadel"],
-["dm","x6zs86l","ليلة الدخلة","The Wedding Night",1950,"Comedy",5540,"Ismail Yassine"],
-["dm","x6zs8zk","السادة الرجال","Gentlemen",1987,"Comedy",6971,"Mahmoud Abdel Aziz, Maaly Zayed"],
-["dm","x6zs9uo","وسقطت في بحر العسل","And She Fell into a Sea of Honey",1977,"Drama,Romance",5118,"Nabila Ebeid"],
-["dm","x6zs7bp","عريس مراتي","My Wife's Groom",1959,"Comedy",6303,"Ismail Yassine"],
-["dm","x6zs8uf","سيداتي آنساتي","Ladies and Young Ladies",1989,"Comedy",6768,"Mahmoud Abdel Aziz, Maaly Zayed"],
-["dm","x6zs8gs","كل بيت له راجل","Every House Has Its Man",1949,"Drama",5517,"Faten Hamama, Mahmoud El Meligy"],
-["dm","x6zs7ls","هذا الرجل أحبه","This Man I Love",1962,"Romance,Drama",6831,"Magda, Yehia Chahine"],
-["dm","x6zs77t","من أين لك هذا","Where Did You Get This?",1952,"Comedy,Musical",6456,"Mohamed Fawzi, Madiha Yousri"],
-["dm","x6zs7ux","كرسي الاعتراف","Chair of Confession",1949,"Drama",7173,"Youssef Wahbi, Faten Hamama"],
-["dm","x6zs83z","بلبل أفندي","Bolbol Effendi",1948,"Comedy,Musical",7984,"Farid al-Atrash, Sabah"],
-["dm","x6zs8as","الوفاء العظيم","The Great Loyalty",1974,"Drama,Romance",6709,"Naglaa Fathi, Mahmoud Yassin"],
-["dm","x6zs6xv","الرجل الثاني","The Second Man",1959,"Crime,Drama",9785,"Rushdy Abaza, Salah Zulfikar, Sabah, Samia Gamal"],
-["dm","x6zs87r","حسن وماريكا","Hassan and Marika",1959,"Comedy",4988,"Ismail Yassine, Maha Sabry"],
-["dm","x6zs8z6","عبيد المال","Slaves of Money",1953,"Drama",6880,"Faten Hamama"],
-["dm","x6zs89p","سنة أولى حب","First Year of Love",1976,"Romance,Drama",7376,"Mahmoud Yassin, Naglaa Fathi"],
-["dm","x6zs6wm","من أحب","The One I Love",1966,"Romance,Drama",7248,"Magda, Ahmed Mazhar"],
-["dm","x6zs7be","العزاب الثلاثة","The Three Bachelors",1964,"Comedy",5085,"Soad Hosny, Hassan Youssef"],
-["dm","x6zs71m","قصة ممنوعة","A Forbidden Story",1963,"Drama",6438,"Magda"],
-["dm","x6zs7k6","أشكي لمين","To Whom Shall I Complain",1951,"Drama",6536,"Faten Hamama, Emad Hamdy"],
-["dm","x6zs787","شهر عسل بصل","Honeymoon with Onions",1960,"Comedy",5323,"Ismail Yassine, Mary Mounib"],
-["dm","x6zs7ug","رجل في حياتي","A Man in My Life",1961,"Romance,Drama",5511,"Samira Ahmed, Shoukry Sarhan"],
-["dm","x6zs75z","قلوب حائرة","Confused Hearts",1956,"Romance,Drama",6298,"Kamal El Shennawi"],
-["dm","x6zs6ct","اشهدوا يا ناس","Bear Witness, People",1953,"Drama",5916,"Shadia, Mohsen Sarhan"],
-["dm","x6zs8lh","قاتل ما قتلش حد","A Killer Who Killed Nobody",1979,"Comedy,Crime",7159,"Adel Emam"],
-["dm","x6zs9i4","الأراجوز","The Puppeteer",1989,"Drama",6965,"Omar Sharif, Mervat Amin"],
-["dm","x6zs97a","الحقيقة العارية","The Naked Truth",1963,"Romance,Comedy",6378,"Magda, Ihab Nafea"],
-["dm","x6zs7u8","غازية من سنباط","The Dancer from Sonbat",1967,"Musical,Comedy",7497,"Sherifa Fadel"],
-["dm","x6zs9ym","رحلة غرامية","A Romantic Trip",1957,"Romance",6563,"Mariam Fakhr Eddine, Shoukry Sarhan"],
-["dm","x6zs7hb","على كيفك","As You Please",1952,"Comedy,Musical",5378,"Ismail Yassine, Taheyya Carioca"],
-["dm","x6zs78v","بياعة التفاح","The Apple Seller",1939,"Comedy",6089,"Aziza Amir, Mahmoud Zulfikar"],
-["dm","x6zs9lk","ست الحسن","Sit El Hosn",1950,"Comedy,Musical",6008,"Samia Gamal, Kamal El Shennawi"],
-["dm","x6zs8op","نهاية قصة","End of a Story",1951,"Musical,Romance",6391,"Mohamed Fawzi, Madiha Yousri"],
-["dm","x6zs8zs","الحقونا","Rescue Us",1989,"Drama,Crime",5419,"Nour El Sherif, Adel Adham"],
-["dm","x6zs771","شارع البهلوان","Acrobat Street",1949,"Comedy",5898,"Kamal El Shennawi, Camelia, Ismail Yassine"],
-["dm","x6zs7ne","الناس اللي تحت","The People Downstairs",1960,"Drama,Comedy",6939,"Youssef Wahbi, Mary Mounib"],
-["dm","x6zs620","المغامرة الكبرى","The Great Adventure",1964,"Crime,Action",5746,"Farid Shawqi"],
-["dm","x6zs7dr","أبو عيون جريئة","The One with Bold Eyes",1958,"Comedy",5903,"Ismail Yassine"],
-["dm","x6zs8d2","وداد","Weddad",1936,"Musical,Romance",5934,"Umm Kulthum"],
-["dm","x6zs8fm","بين إيديك","In Your Hands",1960,"Romance,Comedy",6097,"Magda, Shoukry Sarhan"],
-["dm","x6zs8uq","قبلني في الظلام","Kiss Me in the Dark",1959,"Drama,Romance",6085,"Hind Rostom, Mohsen Sarhan"],
-["dm","x6zs73v","حايجننوني","They'll Drive Me Crazy",1960,"Comedy",6278,"Ismail Yassine"],
-["dm","x6zs9q9","أنياب","Fangs",1981,"Musical,Comedy",6250,"Ahmed Adaweya, Ali El Haggar"],
-["dm","x6zs7nc","عايدة","Aida",1942,"Musical,Romance",5525,"Umm Kulthum"],
-]
-const era=y=>!y?"Year unknown":y<1970?"Golden age (before 1970)":y<2000?"1970s to 1990s":"2000 onwards";
-const film_=([src,id,ar,en,year,g,len,stars,country])=>({src,id,ar,en,year,genre:g.split(",").map(x=>x.trim()).filter(Boolean),len,stars,country,era:era(year)});
-const BUILT_IN=FILMS.map(r=>film_([...r.slice(0,8),r[8]||"Egyptian"]));
+/* ===================== 1. FILMS =====================
+   The films live in movies/<cinema>/<category>.json. The deploy pipeline lists those files in
+   movies/manifest.json, and the page loads whatever that manifest names.                      */
+const SOURCES={youtube:"yt",dailymotion:"dm"};
+const categoryOf=y=>!y?"Year unknown":y<1970?"Classics":y<2000?"70s to 90s":y<2010?"2000s":"2010s to now";
+const film_=([src,id,ar,en,year,g,len,stars,country,category])=>({src,id,ar,en,year,genre:g.split(",").map(x=>x.trim()).filter(Boolean),len,stars,country,category:category||categoryOf(year)});
+let BUILT_IN=[],CATEGORIES=[],missing=0;
+async function getJson(path){const r=await fetch(path);if(!r.ok)throw Error(path+" "+r.status);return r.json()}
+async function loadFilms(){
+  const m=await fetch("movies/manifest.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("manifest "+r.status);return r.json()});
+  const got=await Promise.allSettled(m.files.map(f=>getJson("movies/"+f.path+"?v="+f.version)));
+  got.forEach((g,i)=>{
+    if(g.status==="rejected"){missing++;return console.warn("Film file didn't load",m.files[i].path,g.reason)}
+    const{cinema,category,films}=g.value;if(!CATEGORIES.includes(category))CATEGORIES.push(category);
+    for(const f of films)BUILT_IN.push({src:SOURCES[f.source],id:f.id,ar:f.title,en:f.english||"",year:f.year||0,genre:f.genres,len:f.length||0,stars:(f.stars||[]).join(", "),country:cinema,category});
+  });
+}
 
 /* ===================== 1b. PEOPLE'S OWN LISTS =====================
-   One film a line: link, title, English title, year, genres, stars, cinema.
+   One film a line: link, title, English title, year, genres, stars, cinema, category.
    Only the link and title are needed. A header row may name the columns in any order. */
-const COLS={link:/^(link|url|video|id|رابط)$/,title:/^(title|arabic( title)?|name|film|movie|العنوان|الاسم)$/,english:/^(english( title)?|title en)$/,year:/^(year|السنة)$/,genres:/^(genres?|category|categories|النوع)$/,stars:/^(stars?|cast|actors?)$/,cinema:/^(cinema|country|البلد)$/};
-const ORDER=["link","title","english","year","genres","stars","cinema"];
+const COLS={link:/^(link|url|video|id|رابط)$/,title:/^(title|arabic( title)?|name|film|movie|العنوان|الاسم)$/,english:/^(english( title)?|title en)$/,year:/^(year|السنة)$/,genres:/^(genres?|النوع)$/,category:/^(category|era|الفئة)$/,stars:/^(stars?|cast|actors?)$/,cinema:/^(cinema|country|البلد)$/};
+const ORDER=["link","title","english","year","genres","stars","cinema","category"];
 function videoFrom(v){
   v=String(v||"").trim();let m;
   if(m=v.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|live\/|shorts\/|v\/))([\w-]{11})(?![\w-])/i))return["yt",m[1]];
@@ -356,7 +230,7 @@ function readList(text){
     if(!title){bad.push(`Line ${r.n}: no title`);continue}
     if(seen.has(v[1])){bad.push(`Line ${r.n}: same video twice`);continue}
     seen.add(v[1]);const y=+r.year;
-    films.push([v[0],v[1],title,(r.english||"").slice(0,120),y>1880&&y<2100?y:0,(r.genres||"").replace(/[;|\/]/g,",").slice(0,80)||"Other",0,(r.stars||"").slice(0,160),(r.cinema||"").slice(0,40)||"Other"]);
+    films.push([v[0],v[1],title,(r.english||"").slice(0,120),y>1880&&y<2100?y:0,(r.genres||"").replace(/[;|\/]/g,",").slice(0,80)||"Other",0,(r.stars||"").slice(0,160),(r.cinema||"").slice(0,40)||"Other",(r.category||"").slice(0,40)]);
     if(films.length>=2000)break;
   }
   return{films,bad};
@@ -445,12 +319,12 @@ function gather(){
 }
 
 /* filters: each group is multi-select */
-const KEYS=["list","country","genre","era","src"],ERAS=["Golden age (before 1970)","1970s to 1990s","2000 onwards","Year unknown"];
+const KEYS=["list","country","category","genre","src"];
 function chips(){
   gather();const off=store.get("off",{});
   document.querySelectorAll(".chips").forEach(box=>{
     const k=box.dataset.key;let vals=[...new Set(FILMS_NOW.flatMap(f=>f[k]))];
-    if(k==="era")vals.sort((a,b)=>ERAS.indexOf(a)-ERAS.indexOf(b));
+    if(k==="category"){const at=v=>v==="Year unknown"?1e3:(CATEGORIES.indexOf(v)+1||999);vals.sort((a,b)=>at(a)-at(b))}
     box.replaceChildren(...vals.map(v=>{const l=el("label"),i=el("input");i.type="checkbox";i.name=k;i.value=v;i.checked=!(off[k]||[]).includes(v);l.append(i,el("span",k==="src"?SRC[v]:v));return l}));
   });
   $("mine").replaceChildren(...own.map(l=>{const li=el("li");li.append(el("span",`${l.name}, ${l.films.length} film${l.films.length>1?"s":""}`),button("Remove","plain",()=>{own=own.filter(x=>x!==l);store.set("lists",own);chips()}));li.lastChild.type="button";return li}));
@@ -483,7 +357,7 @@ $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)r
 $("addList").onclick=()=>addList($("paste").value,$("listName").value);
 $("template").onclick=()=>{
   const q=x=>/[",]/.test(x)?`"${x}"`:x,ex=BUILT_IN.filter(f=>f.src==="yt").slice(3,5).concat(BUILT_IN.find(f=>f.src==="dm"));
-  const csv="\uFEFF"+[["link","title","english title","year","genres","stars","cinema"],...ex.map(f=>[f.src==="yt"?"https://youtu.be/"+f.id:"https://www.dailymotion.com/video/"+f.id,f.ar,f.en,""+f.year,f.genre.join(","),f.stars,f.country])].map(r=>r.map(q).join(",")).join("\r\n");
+  const csv="\uFEFF"+[["link","title","english title","year","genres","stars","cinema","category"],...ex.map(f=>[f.src==="yt"?"https://youtu.be/"+f.id:"https://www.dailymotion.com/video/"+f.id,f.ar,f.en,""+f.year,f.genre.join(","),f.stars,f.country,f.category])].map(r=>r.map(q).join(",")).join("\r\n");
   const l=el("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download="lakta-example.csv";l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)};
 $("filters").addEventListener("submit",e=>e.preventDefault());
 
@@ -554,7 +428,7 @@ $("guess").onkeydown=e=>{if(e.key!=="Enter")return;const q=norm(e.target.value);
   answer(exact(film,q)?film:FILMS_NOW.find(f=>exact(f,q))||($("list").children.length===1?FILMS_NOW.find(f=>match(f,q)):null))};
 function choice(f){const b=el("button");b.append(el("span",name(f)));if(f.en)b.append(arabic("span",f.ar));b.onclick=()=>{b.disabled=true;answer(f)};return b}
 $("hint").onclick=()=>{hinted=true;
-  const others=shuffle(FILMS_NOW.filter(f=>!same(f,film))).sort((a,b)=>(b.era===film.era)-(a.era===film.era)).slice(0,3);
+  const others=shuffle(FILMS_NOW.filter(f=>!same(f,film))).sort((a,b)=>(b.category===film.category)-(a.category===film.category)).slice(0,3);
   $("four").replaceChildren(...shuffle([film,...others]).map(choice));ask()};
 $("giveup").onclick=()=>reveal(0);
 function answer(f){
@@ -584,7 +458,9 @@ function finish(){
   $("told").replaceChildren(ul,button("Play again","go",start),button("Change categories","",home));
 }
 function home(){run++;drop();say();$("game").hidden=true;$("home").hidden=false;count();scrollTo(0,0)}
-$("start").onclick=start;$("quit").onclick=home;chips();
+$("start").onclick=start;$("quit").onclick=home;
+loadFilms().then(()=>{chips();if(missing)$("count").append(` ${missing} film file${missing>1?"s":""} didn't load. Refresh to try again.`)})
+  .catch(e=>{console.warn(e);chips();const p=el("p","The film list didn't load. Check your connection and refresh, or add a list of your own.");$("count").replaceChildren(p)});
 }
 </script>
 </body>
