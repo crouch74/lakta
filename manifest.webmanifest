@@ -1,0 +1,21 @@
+{
+ "name": "Lakta: guess the film",
+ "short_name": "Lakta",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f4b52e",
+ "theme_color": "#f4b52e",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
